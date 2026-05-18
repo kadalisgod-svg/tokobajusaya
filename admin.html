@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - BajuStore</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .sidebar { transition: transform 0.3s ease; }
+        .sidebar.active { transform: translateX(0); }
+        table { border-collapse: collapse; }
+        .fade-in { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal { backdrop-filter: blur(5px); }
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        .status-high { background-color: #dcfce7; color: #15803d; }
+        .status-medium { background-color: #fef3c7; color: #92400e; }
+        .status-low { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Login dikelola di login.html — redirect otomatis jika belum login -->
+    <div id="login-modal" class="hidden"></div>
+
+    <!-- Main Admin Panel -->
+    <div id="admin-panel" class="hidden">
+        <!-- Navbar -->
+        <nav class="bg-white shadow-md sticky top-0 z-40">
+            <div class="flex items-center justify-between px-6 py-4">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="md:hidden text-2xl text-gray-700">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h1 class="text-2xl font-bold text-green-600"><i class="fa-solid fa-shop"></i> BajuStore Admin</h1>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span class="text-gray-700 hidden sm:inline">Admin</span>
+                    <button onclick="logout()" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition">
+                        <i class="fa-solid fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="flex">
+            <!-- Sidebar -->
+            <aside id="sidebar" class="sidebar fixed md:relative left-0 top-16 md:top-0 w-64 bg-gray-800 text-white h-screen md:h-full transform -translate-x-full md:translate-x-0 z-30">
+                <div class="p-6 space-y-4">
+                    <button onclick="switchView('dashboard')" class="menu-btn w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition active">
+                        <i class="fa-solid fa-chart-line"></i> Dashboard
+                    </button>
+                    <button onclick="switchView('products')" class="menu-btn w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition">
+                        <i class="fa-solid fa-box"></i> Kelola Produk
+                    </button>
+                    <button onclick="switchView('stock')" class="menu-btn w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition">
+                        <i class="fa-solid fa-warehouse"></i> Update Stok
+                    </button>
+                    <button onclick="switchView('analytics')" class="menu-btn w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition">
+                        <i class="fa-solid fa-chart-bar"></i> Analitik
+                    </button>
+                    <button onclick="exportData()" class="menu-btn w-full text-left px-4 py-2 rounded hover:bg-gray-700 transition">
+                        <i class="fa-solid fa-download"></i> Export Data
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 p-6 overflow-auto">
+                <!-- Dashboard View -->
+                <div id="dashboard-view" class="content-view">
+                    <h2 class="text-3xl font-bold mb-6">Dashboard</h2>
+                    
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-600 text-sm">Total Produk</p>
+                                    <p class="text-3xl font-bold text-green-600" id="stat-total-products">0</p>
+                                </div>
+                                <i class="fa-solid fa-box text-4xl text-green-200"></i>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-600 text-sm">Total Stok</p>
+                                    <p class="text-3xl font-bold text-blue-600" id="stat-total-stock">0</p>
+                                </div>
+                                <i class="fa-solid fa-cube text-4xl text-blue-200"></i>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-600 text-sm">Stok Rendah</p>
+                                    <p class="text-3xl font-bold text-yellow-600" id="stat-low-stock">0</p>
+                                </div>
+                                <i class="fa-solid fa-exclamation-triangle text-4xl text-yellow-200"></i>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-600 text-sm">Stok Habis</p>
+                                    <p class="text-3xl font-bold text-red-600" id="stat-out-stock">0</p>
+                                </div>
+                                <i class="fa-solid fa-ban text-4xl text-red-200"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-xl font-bold mb-4">Aksi Cepat</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <button onclick="switchView('stock')" class="bg-blue-600 text-white px-4 py-3 rounded hover:bg-blue-700 transition">
+                                <i class="fa-solid fa-sync"></i> Update Stok Cepat
+                            </button>
+                            <button onclick="switchView('products')" class="bg-green-600 text-white px-4 py-3 rounded hover:bg-green-700 transition">
+                                <i class="fa-solid fa-plus"></i> Tambah Produk
+                            </button>
+                            <button onclick="resetAllData()" class="bg-red-600 text-white px-4 py-3 rounded hover:bg-red-700 transition">
+                                <i class="fa-solid fa-redo"></i> Reset Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Low Stock Alert -->
+                    <div id="low-stock-list" class="mt-8"></div>
+                </div>
+
+                <!-- Products View -->
+                <div id="products-view" class="content-view hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-3xl font-bold">Kelola Produk</h2>
+                        <button onclick="openProductModal()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition">
+                            <i class="fa-solid fa-plus"></i> Tambah Produk
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <table class="w-full">
+                            <thead class="bg-gray-100 border-b">
+                                <tr>
+                                    <th class="px-6 py-3 text-left font-semibold">ID</th>
+                                    <th class="px-6 py-3 text-left font-semibold">Nama Produk</th>
+                                    <th class="px-6 py-3 text-left font-semibold">Harga</th>
+                                    <th class="px-6 py-3 text-left font-semibold">Kategori</th>
+                                    <th class="px-6 py-3 text-left font-semibold">Total Stok</th>
+                                    <th class="px-6 py-3 text-left font-semibold">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Stock View -->
+                <div id="stock-view" class="content-view hidden">
+                    <h2 class="text-3xl font-bold mb-6">Update Stok Barang</h2>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                        <div class="lg:col-span-2">
+                            <div class="bg-white rounded-lg shadow p-6">
+                                <h3 class="text-xl font-bold mb-4">Pilih Produk & Ukuran</h3>
+                                
+                                <div class="mb-4">
+                                    <label class="block text-sm font-semibold mb-2">Produk</label>
+                                    <select id="stock-product-select" onchange="loadSizesForStock()" class="w-full border border-gray-300 rounded px-4 py-2">
+                                        <option value="">-- Pilih Produk --</option>
+                                    </select>
+                                </div>
+
+                                <div id="stock-sizes-container" class="space-y-3">
+                                    <!-- Size inputs akan di-generate -->
+                                </div>
+
+                                <button onclick="saveStockChanges()" class="w-full mt-6 bg-green-600 text-white py-2 rounded font-semibold hover:bg-green-700 transition">
+                                    <i class="fa-solid fa-save"></i> Simpan Perubahan Stok
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow p-6 h-fit">
+                            <h3 class="text-xl font-bold mb-4">Panduan</h3>
+                            <ul class="text-sm space-y-2 text-gray-700">
+                                <li><i class="fa-solid fa-check text-green-600"></i> Pilih produk dari dropdown</li>
+                                <li><i class="fa-solid fa-check text-green-600"></i> Update jumlah stok per ukuran</li>
+                                <li><i class="fa-solid fa-check text-green-600"></i> Klik "Simpan" untuk update</li>
+                                <li><i class="fa-solid fa-info text-blue-600"></i> Stok akan tersinkronisasi otomatis</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Stock Table -->
+                    <div class="bg-white rounded-lg shadow overflow-hidden">
+                        <div class="p-6 border-b">
+                            <h3 class="text-lg font-bold">Ringkasan Stok Semua Produk</h3>
+                        </div>
+                        <table class="w-full">
+                            <thead class="bg-gray-100 border-b">
+                                <tr>
+                                    <th class="px-6 py-3 text-left font-semibold">Produk</th>
+                                    <th class="px-6 py-3 text-center font-semibold">XS</th>
+                                    <th class="px-6 py-3 text-center font-semibold">S</th>
+                                    <th class="px-6 py-3 text-center font-semibold">M</th>
+                                    <th class="px-6 py-3 text-center font-semibold">L</th>
+                                    <th class="px-6 py-3 text-center font-semibold">XL</th>
+                                    <th class="px-6 py-3 text-center font-semibold">XXL</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stock-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Analytics View -->
+                <div id="analytics-view" class="content-view hidden">
+                    <h2 class="text-3xl font-bold mb-6">Analitik Stok</h2>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <!-- Stok per Ukuran -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-lg font-bold mb-4">Distribusi Stok per Ukuran</h3>
+                            <div id="size-distribution" class="space-y-3">
+                            </div>
+                        </div>
+
+                        <!-- Top Products -->
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h3 class="text-lg font-bold mb-4">Produk dengan Stok Terbanyak</h3>
+                            <div id="top-products" class="space-y-3">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stock Status List -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h3 class="text-lg font-bold mb-4">Status Stok Semua Produk</h3>
+                        <div id="stock-status-list" class="space-y-2">
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="product-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 modal">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-96 overflow-y-auto fade-in">
+            <div class="p-6 border-b flex justify-between items-center sticky top-0 bg-white">
+                <h3 class="text-xl font-bold" id="modal-title">Tambah Produk Baru</h3>
+                <button onclick="closeProductModal()" class="text-gray-500 hover:text-red-500">
+                    <i class="fa-solid fa-times text-2xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Nama Produk</label>
+                    <input id="modal-name" type="text" class="w-full border border-gray-300 rounded px-4 py-2">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Harga (Rp)</label>
+                        <input id="modal-price" type="number" class="w-full border border-gray-300 rounded px-4 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Kategori</label>
+                        <input id="modal-category" type="text" class="w-full border border-gray-300 rounded px-4 py-2">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Material</label>
+                    <input id="modal-material" type="text" class="w-full border border-gray-300 rounded px-4 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Deskripsi</label>
+                    <textarea id="modal-description" class="w-full border border-gray-300 rounded px-4 py-2 h-24"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">URL Gambar</label>
+                    <input id="modal-image" type="text" class="w-full border border-gray-300 rounded px-4 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Stok Awal per Ukuran</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-xs text-gray-600">XS</label>
+                            <input id="modal-stock-xs" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-600">S</label>
+                            <input id="modal-stock-s" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-600">M</label>
+                            <input id="modal-stock-m" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-600">L</label>
+                            <input id="modal-stock-l" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-600">XL</label>
+                            <input id="modal-stock-xl" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-600">XXL</label>
+                            <input id="modal-stock-xxl" type="number" value="0" class="w-full border border-gray-300 rounded px-3 py-2">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-4">
+                    <button onclick="saveProduct()" class="flex-1 bg-green-600 text-white py-2 rounded font-semibold hover:bg-green-700 transition">
+                        <i class="fa-solid fa-save"></i> Simpan
+                    </button>
+                    <button onclick="closeProductModal()" class="flex-1 bg-gray-400 text-white py-2 rounded font-semibold hover:bg-gray-500 transition">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Admin Credentials
+        const ADMIN_USERNAME = "admin";
+        const ADMIN_PASSWORD = "admin123";
+        let isLoggedIn = false;
+        let currentEditingProductId = null;
+
+        // Initialize
+        function init() {
+            loadProductsFromLocalStorage();
+            checkLoginStatus();
+        }
+
+        // Login dikelola di login.html
+
+        function checkLoginStatus() {
+            if (localStorage.getItem('adminLoggedIn') === 'true') {
+                isLoggedIn = true;
+                showAdminPanel();
+            } else {
+                // Belum login → redirect ke halaman login terpadu
+                window.location.href = 'login.html';
+            }
+        }
+
+        function showAdminPanel() {
+            document.getElementById('login-modal').classList.add('hidden');
+            document.getElementById('admin-panel').classList.remove('hidden');
+            updateDashboard();
+            loadProductsList();
+            loadStockSelector();
+            updateStockTable();
+            updateAnalytics();
+        }
+
+        function logout() {
+            if (confirm('Anda yakin ingin logout?')) {
+                isLoggedIn = false;
+                localStorage.removeItem('adminLoggedIn');
+                window.location.href = 'login.html';
+            }
+        }
+
+        // Sidebar Toggle
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('active');
+        }
+
+        // View Switching
+        function switchView(viewName) {
+            document.querySelectorAll('.content-view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(viewName + '-view').classList.remove('hidden');
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            event.target.closest('.menu-btn').classList.add('active');
+            
+            if (viewName === 'stock') {
+                updateStockTable();
+                loadStockSelector();
+            } else if (viewName === 'analytics') {
+                updateAnalytics();
+            }
+
+            // Hide sidebar on mobile after switching
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.remove('active');
+            }
+        }
+
+        // Product Management
+        function openProductModal(productId = null) {
+            currentEditingProductId = productId;
+            const modal = document.getElementById('product-modal');
+            const modalTitle = document.getElementById('modal-title');
+
+            if (productId) {
+                const product = products.find(p => p.id === productId);
+                if (product) {
+                    modalTitle.textContent = 'Edit Produk';
+                    document.getElementById('modal-name').value = product.name;
+                    document.getElementById('modal-price').value = product.price;
+                    document.getElementById('modal-category').value = product.category;
+                    document.getElementById('modal-material').value = product.material;
+                    document.getElementById('modal-description').value = product.description;
+                    document.getElementById('modal-image').value = product.image;
+                    document.getElementById('modal-stock-xs').value = product.sizes.XS;
+                    document.getElementById('modal-stock-s').value = product.sizes.S;
+                    document.getElementById('modal-stock-m').value = product.sizes.M;
+                    document.getElementById('modal-stock-l').value = product.sizes.L;
+                    document.getElementById('modal-stock-xl').value = product.sizes.XL;
+                    document.getElementById('modal-stock-xxl').value = product.sizes.XXL;
+                }
+            } else {
+                modalTitle.textContent = 'Tambah Produk Baru';
+                document.getElementById('modal-name').value = '';
+                document.getElementById('modal-price').value = '';
+                document.getElementById('modal-category').value = '';
+                document.getElementById('modal-material').value = '';
+                document.getElementById('modal-description').value = '';
+                document.getElementById('modal-image').value = '';
+                document.getElementById('modal-stock-xs').value = 0;
+                document.getElementById('modal-stock-s').value = 0;
+                document.getElementById('modal-stock-m').value = 0;
+                document.getElementById('modal-stock-l').value = 0;
+                document.getElementById('modal-stock-xl').value = 0;
+                document.getElementById('modal-stock-xxl').value = 0;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+            currentEditingProductId = null;
+        }
+
+        function saveProduct() {
+            const name = document.getElementById('modal-name').value;
+            const price = parseInt(document.getElementById('modal-price').value);
+            const category = document.getElementById('modal-category').value;
+            const material = document.getElementById('modal-material').value;
+            const description = document.getElementById('modal-description').value;
+            const image = document.getElementById('modal-image').value;
+
+            if (!name || !price || !category) {
+                alert('Nama, Harga, dan Kategori harus diisi!');
+                return;
+            }
+
+            const sizes = {
+                XS: parseInt(document.getElementById('modal-stock-xs').value),
+                S: parseInt(document.getElementById('modal-stock-s').value),
+                M: parseInt(document.getElementById('modal-stock-m').value),
+                L: parseInt(document.getElementById('modal-stock-l').value),
+                XL: parseInt(document.getElementById('modal-stock-xl').value),
+                XXL: parseInt(document.getElementById('modal-stock-xxl').value)
+            };
+
+            if (currentEditingProductId) {
+                // Edit existing product
+                const productIndex = products.findIndex(p => p.id === currentEditingProductId);
+                if (productIndex !== -1) {
+                    products[productIndex] = {
+                        ...products[productIndex],
+                        name, price, category, material, description, image, sizes
+                    };
+                }
+            } else {
+                // Add new product
+                const newId = Math.max(...products.map(p => p.id), 0) + 1;
+                products.push({ id: newId, name, price, category, material, description, image, sizes });
+            }
+
+            saveProductsToLocalStorage();
+            closeProductModal();
+            loadProductsList();
+            updateDashboard();
+            loadStockSelector();
+            loadProductsFromLocalStorage();
+            alert('Produk berhasil disimpan!');
+        }
+
+        function deleteProduct(productId) {
+            if (confirm('Hapus produk ini?')) {
+                products = products.filter(p => p.id !== productId);
+                saveProductsToLocalStorage();
+                loadProductsList();
+                updateDashboard();
+                alert('Produk berhasil dihapus!');
+            }
+        }
+
+        function loadProductsList() {
+            const tbody = document.getElementById('products-table-body');
+            tbody.innerHTML = products.map(product => {
+                const totalStock = Object.values(product.sizes).reduce((a, b) => a + b, 0);
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-6 py-3 text-sm">${product.id}</td>
+                        <td class="px-6 py-3 text-sm font-medium">${product.name}</td>
+                        <td class="px-6 py-3 text-sm">Rp ${product.price.toLocaleString('id-ID')}</td>
+                        <td class="px-6 py-3 text-sm">${product.category}</td>
+                        <td class="px-6 py-3 text-sm font-semibold">${totalStock}</td>
+                        <td class="px-6 py-3 text-sm">
+                            <button onclick="openProductModal(${product.id})" class="text-blue-600 hover:text-blue-800 mr-2">
+                                <i class="fa-solid fa-edit"></i>
+                            </button>
+                            <button onclick="deleteProduct(${product.id})" class="text-red-600 hover:text-red-800">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Stock Management
+        function loadStockSelector() {
+            const select = document.getElementById('stock-product-select');
+            select.innerHTML = '<option value="">-- Pilih Produk --</option>' + 
+                products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        }
+
+        function loadSizesForStock() {
+            const productId = parseInt(document.getElementById('stock-product-select').value);
+            const product = products.find(p => p.id === productId);
+            const container = document.getElementById('stock-sizes-container');
+
+            if (!product) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = Object.entries(product.sizes).map(([size, stock]) => `
+                <div class="flex items-center gap-4">
+                    <label class="w-16 font-semibold">Ukuran ${size}:</label>
+                    <input type="number" value="${stock}" data-size="${size}" class="stock-input border border-gray-300 rounded px-3 py-2 w-24">
+                    <span class="text-sm text-gray-600">stok</span>
+                </div>
+            `).join('');
+        }
+
+        function saveStockChanges() {
+            const productId = parseInt(document.getElementById('stock-product-select').value);
+            if (!productId) {
+                alert('Pilih produk terlebih dahulu!');
+                return;
+            }
+
+            const product = products.find(p => p.id === productId);
+            document.querySelectorAll('.stock-input').forEach(input => {
+                const size = input.dataset.size;
+                product.sizes[size] = parseInt(input.value);
+            });
+
+            saveProductsToLocalStorage();
+            updateStockTable();
+            updateDashboard();
+            alert('Stok berhasil diperbarui!');
+        }
+
+        function updateStockTable() {
+            const tbody = document.getElementById('stock-table-body');
+            tbody.innerHTML = products.map(product => {
+                const total = Object.values(product.sizes).reduce((a, b) => a + b, 0);
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-6 py-3 text-sm font-medium">${product.name}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.XS}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.S}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.M}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.L}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.XL}</td>
+                        <td class="px-6 py-3 text-center text-sm">${product.sizes.XXL}</td>
+                        <td class="px-6 py-3 text-center font-semibold">${total}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Dashboard
+        function updateDashboard() {
+            const totalProducts = products.length;
+            const totalStock = products.reduce((sum, p) => sum + Object.values(p.sizes).reduce((a, b) => a + b, 0), 0);
+            const lowStock = products.filter(p => {
+                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                return total > 0 && total <= 5;
+            }).length;
+            const outOfStock = products.filter(p => {
+                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                return total === 0;
+            }).length;
+
+            document.getElementById('stat-total-products').textContent = totalProducts;
+            document.getElementById('stat-total-stock').textContent = totalStock;
+            document.getElementById('stat-low-stock').textContent = lowStock;
+            document.getElementById('stat-out-stock').textContent = outOfStock;
+
+            // Low Stock List
+            const lowStockList = document.getElementById('low-stock-list');
+            const lowStockProducts = products.filter(p => {
+                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                return total <= 10;
+            });
+
+            if (lowStockProducts.length > 0) {
+                lowStockList.innerHTML = `
+                    <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+                        <h3 class="text-lg font-bold mb-4 text-yellow-800">⚠️ Produk dengan Stok Rendah</h3>
+                        <div class="space-y-2">
+                            ${lowStockProducts.map(p => {
+                                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                                let status = 'status-high';
+                                if (total === 0) status = 'status-low';
+                                else if (total <= 5) status = 'status-medium';
+                                return `
+                                    <div class="flex justify-between items-center">
+                                        <span>${p.name}</span>
+                                        <span class="status-badge ${status}">${total} stok</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Analytics
+        function updateAnalytics() {
+            // Size Distribution
+            const sizes = {};
+            products.forEach(p => {
+                Object.entries(p.sizes).forEach(([size, stock]) => {
+                    sizes[size] = (sizes[size] || 0) + stock;
+                });
+            });
+
+            const sizeDistribution = document.getElementById('size-distribution');
+            sizeDistribution.innerHTML = Object.entries(sizes).map(([size, stock]) => {
+                const percentage = sizes['M'] ? (stock / Object.values(sizes).reduce((a, b) => a + b, 0) * 100) : 0;
+                return `
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="font-semibold">${size}</span>
+                            <span>${stock} stok</span>
+                        </div>
+                        <div class="bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div class="bg-green-600 h-full" style="width: ${percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Top Products
+            const topProducts = [...products]
+                .sort((a, b) => Object.values(b.sizes).reduce((x, y) => x + y, 0) - Object.values(a.sizes).reduce((x, y) => x + y, 0))
+                .slice(0, 5);
+
+            const topProductsDiv = document.getElementById('top-products');
+            topProductsDiv.innerHTML = topProducts.map(p => {
+                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                return `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                        <span>${p.name}</span>
+                        <span class="font-bold text-blue-600">${total} stok</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Stock Status
+            const stockStatusDiv = document.getElementById('stock-status-list');
+            stockStatusDiv.innerHTML = products.map(p => {
+                const total = Object.values(p.sizes).reduce((a, b) => a + b, 0);
+                let status = 'Stok Cukup';
+                let badgeClass = 'status-high';
+                if (total === 0) {
+                    status = 'Habis';
+                    badgeClass = 'status-low';
+                } else if (total <= 5) {
+                    status = 'Stok Rendah';
+                    badgeClass = 'status-medium';
+                }
+                return `
+                    <div class="flex justify-between items-center">
+                        <span>${p.name}</span>
+                        <div class="flex gap-2 items-center">
+                            <span class="status-badge ${badgeClass}">${status}</span>
+                            <span class="font-semibold">${total}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Data Management - Export ke Excel
+        function exportData() {
+            // Prepare worksheet data
+            const wsData = [
+                ['LAPORAN STOK BARANG - BajuStore'],
+                ['Tanggal:', new Date().toLocaleString('id-ID')],
+                [],
+                ['ID', 'Nama Produk', 'Harga', 'Kategori', 'Material', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Total Stok', 'Deskripsi']
+            ];
+
+            // Add product data
+            products.forEach(product => {
+                const totalStock = Object.values(product.sizes).reduce((a, b) => a + b, 0);
+                wsData.push([
+                    product.id,
+                    product.name,
+                    product.price,
+                    product.category,
+                    product.material,
+                    product.sizes.XS || 0,
+                    product.sizes.S || 0,
+                    product.sizes.M || 0,
+                    product.sizes.L || 0,
+                    product.sizes.XL || 0,
+                    product.sizes.XXL || 0,
+                    totalStock,
+                    product.description
+                ]);
+            });
+
+            // Create workbook
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            
+            // Set column widths
+            const colWidths = [5, 25, 12, 15, 20, 5, 5, 5, 5, 5, 5, 12, 40];
+            ws['!cols'] = colWidths.map(w => ({ wch: w }));
+
+            // Style header
+            ws['A1'].s = { font: { bold: true, size: 14 }, fill: { fgColor: { rgb: 'FF16A34A' } }, alignment: { horizontal: 'center', vertical: 'center' } };
+            ws['A4'].s = { font: { bold: true }, fill: { fgColor: { rgb: 'FF22C55E' } } };
+            ws['B4'].s = { font: { bold: true }, fill: { fgColor: { rgb: 'FF22C55E' } } };
+            
+            // Apply header styling to all columns
+            for (let i = 0; i < 13; i++) {
+                const cellRef = XLSX.utils.encode_cell({ r: 3, c: i });
+                ws[cellRef].s = { 
+                    font: { bold: true, color: { rgb: 'FFFFFFFF' } }, 
+                    fill: { fgColor: { rgb: 'FF16A34A' } },
+                    alignment: { horizontal: 'center', vertical: 'center' }
+                };
+            }
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Stok Barang');
+            
+            // Download
+            XLSX.writeFile(wb, `BajuStore-Stok-${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        function resetAllData() {
+            if (confirm('Ini akan mereset semua data ke kondisi awal. Anda yakin?')) {
+                localStorage.removeItem('bajastore_products');
+                location.reload();
+            }
+        }
+
+        // Local Storage
+        let products = [];
+
+        function saveProductsToLocalStorage() {
+            localStorage.setItem('bajastore_products', JSON.stringify(products));
+        }
+
+        function loadProductsFromLocalStorage() {
+            const stored = localStorage.getItem('bajastore_products');
+            if (stored) {
+                products = JSON.parse(stored);
+            } else {
+                // Load dari index.html atau use default
+                loadDefaultProducts();
+            }
+        }
+
+        function loadDefaultProducts() {
+            products = [
+                { 
+                    id: 1, 
+                    name: "Kaos Polos Hitam", 
+                    price: 35000, 
+                    image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Kaos polos hitam berkualitas tinggi dengan bahan 100% katun yang nyaman dipakai sehari-hari. Tersedia dalam berbagai ukuran.",
+                    category: "Kaos Pria",
+                    material: "100% Katun Premium",
+                    sizes: { XS: 5, S: 8, M: 10, L: 7, XL: 4, XXL: 3 }
+                },
+                { 
+                    id: 2, 
+                    name: "Kemeja Putih Lengan Panjang", 
+                    price: 85000, 
+                    image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Kemeja putih formal dengan lengan panjang, cocok untuk acara bisnis atau casual. Material lembut dan tidak mudah kusut.",
+                    category: "Kemeja Formal",
+                    material: "60% Katun, 40% Poliester",
+                    sizes: { XS: 0, S: 6, M: 9, L: 8, XL: 5, XXL: 2 }
+                },
+                { 
+                    id: 3, 
+                    name: "Hoodie Abu Abu", 
+                    price: 120000, 
+                    image: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Hoodie abu-abu hangat dengan desain minimalis modern. Dilengkapi dengan kantong depan dan tali pengikat yang dapat disesuaikan.",
+                    category: "Jaket & Hoodie",
+                    material: "80% Katun, 20% Polyester",
+                    sizes: { XS: 4, S: 7, M: 10, L: 8, XL: 5, XXL: 0 }
+                },
+                { 
+                    id: 4, 
+                    name: "Jaket Jeans Biru", 
+                    price: 150000, 
+                    image: "https://images.unsplash.com/photo-1578932750294-f5075e85f44a?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Jaket jeans biru klasik dengan kualitas denim premium. Dilengkapi dengan saku samping dan desain yang timeless.",
+                    category: "Jaket & Hoodie",
+                    material: "100% Denim Katun",
+                    sizes: { XS: 0, S: 5, M: 8, L: 7, XL: 4, XXL: 2 }
+                },
+                { 
+                    id: 5, 
+                    name: "Kaos Polos Putih", 
+                    price: 35000, 
+                    image: "https://images.unsplash.com/photo-1581655353564-df123a1eb820?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Kaos polos putih yang sempurna untuk casual atau sebagai dasar layering. Bahan lembut dan breathable.",
+                    category: "Kaos Pria",
+                    material: "100% Katun Premium",
+                    sizes: { XS: 6, S: 10, M: 12, L: 9, XL: 5, XXL: 4 }
+                },
+                { 
+                    id: 6, 
+                    name: "Kemeja Flanel Merah", 
+                    price: 95000, 
+                    image: "https://images.unsplash.com/photo-1589310243389-96a5483213a8?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Kemeja flanel merah dengan pola kotak-kotak klasik. Cocok untuk berbagai gaya casual maupun semi-formal.",
+                    category: "Kemeja Casual",
+                    material: "100% Katun Flanel",
+                    sizes: { XS: 0, S: 5, M: 8, L: 6, XL: 3, XXL: 1 }
+                },
+                { 
+                    id: 7, 
+                    name: "Jaket Parka Hijau Army", 
+                    price: 180000, 
+                    image: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Jaket parka bergaya militer dengan warna hijau army yang trendy. Tahan lama dan cocok untuk berbagai musim.",
+                    category: "Jaket & Hoodie",
+                    material: "Polyester tahan air + Katun lining",
+                    sizes: { XS: 3, S: 6, M: 7, L: 5, XL: 2, XXL: 0 }
+                },
+                { 
+                    id: 8, 
+                    name: "Kaus Oblong Navy", 
+                    price: 40000, 
+                    image: "https://images.unsplash.com/photo-1612884535851-37f64f09584d?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                    description: "Kaus oblong navy dengan jahitan rapi dan kualitas terjamin. Nyaman untuk aktivitas sehari-hari.",
+                    category: "Kaos Pria",
+                    material: "100% Katun Berkualitas",
+                    sizes: { XS: 0, S: 8, M: 12, L: 10, XL: 6, XXL: 3 }
+                },
+            ];
+            saveProductsToLocalStorage();
+        }
+
+        // Initialize on load
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

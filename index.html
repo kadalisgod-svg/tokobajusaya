@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BajuStore - Toko Baju Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .product-card { transition: transform 0.2s; }
+        .product-card:hover { transform: translateY(-5px); }
+        .size-button { cursor: pointer; transition: all 0.3s ease; }
+        .size-button:disabled { cursor: not-allowed; }
+        .size-button:not(:disabled):hover { transform: scale(1.05); }
+        #product-detail-modal { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Login/Register dikelola di login.html -->
+    <div id="login-page" class="hidden"></div>
+    <div id="register-page" class="hidden"></div>
+
+    <!-- MAIN APP -->
+    <div id="main-app">
+        <!-- Navbar -->
+        <nav class="bg-white shadow-md sticky top-0 z-40">
+            <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+                <div class="text-2xl font-bold text-green-600">
+                    <i class="fa-solid fa-shop"></i> BajuStore
+                </div>
+                <div class="flex items-center gap-6">
+                    <div id="user-info" class="hidden sm:flex items-center gap-2 text-sm">
+                        <i class="fa-solid fa-user-circle text-xl text-green-600"></i>
+                        <span id="user-name-display">Guest</span>
+                    </div>
+                    <div class="relative cursor-pointer" onclick="toggleCart()">
+                        <i class="fa-solid fa-cart-shopping text-2xl"></i>
+                        <span id="cart-count" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5">0</span>
+                    </div>
+                    <button onclick="handleLogout()" id="logout-btn" class="hidden px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition text-sm">
+                        <i class="fa-solid fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Customer Dashboard -->
+        <div id="customer-dashboard" class="hidden bg-blue-50 border-b">
+            <div class="container mx-auto px-4 py-4">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-xl font-bold text-blue-800">Selamat Datang, <span id="dashboard-user-name">User</span>!</h2>
+                        <p class="text-sm text-blue-600">Terima kasih telah berbelanja di BajuStore</p>
+                    </div>
+                    <button onclick="viewOrderHistory()" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
+                        <i class="fa-solid fa-history"></i> Riwayat Pesanan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero Section -->
+        <header class="bg-green-600 text-white py-16 text-center">
+            <h1 class="text-4xl font-bold mb-4">Koleksi Baju Terbaru 2024</h1>
+            <p class="text-lg mb-8">Pesan mudah via WhatsApp, pengiriman cepat.</p>
+        </header>
+
+        <!-- Product Grid -->
+        <section class="container mx-auto px-4 py-12">
+            <h2 class="text-3xl font-bold text-center mb-8">Produk Kami</h2>
+            <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            </div>
+        </section>
+
+        <!-- Product Detail Modal -->
+        <div id="product-detail-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 overflow-y-auto">
+            <div class="min-h-screen flex items-center justify-center p-4">
+                <div class="bg-white rounded-lg shadow-lg w-full max-w-2xl">
+                    <div class="flex justify-between items-center p-6 border-b">
+                        <h3 id="modal-product-name" class="text-2xl font-bold">Produk</h3>
+                        <button onclick="closeProductDetail()" class="text-gray-500 hover:text-red-500"><i class="fa-solid fa-times text-2xl"></i></button>
+                    </div>
+                    
+                    <div class="p-6">
+                        <img id="modal-product-image" src="" alt="" class="w-full h-80 object-cover rounded-lg mb-6">
+                        
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-gray-600">Harga:</span>
+                            <span id="modal-product-price" class="text-2xl font-bold text-green-600">Rp 0</span>
+                        </div>
+
+                        <div class="mb-6 p-4 bg-gray-100 rounded">
+                            <h4 class="font-semibold mb-2">Deskripsi:</h4>
+                            <p id="modal-product-description" class="text-gray-700">-</p>
+                        </div>
+
+                        <div class="mb-4 flex gap-4">
+                            <div class="flex-1">
+                                <span class="text-gray-600 font-semibold">Kategori:</span>
+                                <p id="modal-product-category">-</p>
+                            </div>
+                            <div class="flex-1">
+                                <span class="text-gray-600 font-semibold">Material:</span>
+                                <p id="modal-product-material">-</p>
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <h4 class="font-semibold mb-3">Pilih Ukuran:</h4>
+                            <div id="size-options" class="grid grid-cols-4 gap-2"></div>
+                        </div>
+
+                        <div id="stock-info" class="mb-6 p-3 bg-blue-50 rounded text-sm">
+                            <p class="text-gray-700">Pilih ukuran</p>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="font-semibold">Jumlah:</label>
+                            <div class="flex items-center gap-3 mt-2">
+                                <button onclick="decreaseQtyModal()" class="bg-gray-200 w-10 h-10 rounded hover:bg-gray-300">-</button>
+                                <input id="modal-qty" type="number" value="1" min="1" class="border border-gray-300 w-16 px-3 py-2 rounded text-center">
+                                <button onclick="increaseQtyModal()" class="bg-gray-200 w-10 h-10 rounded hover:bg-gray-300">+</button>
+                            </div>
+                        </div>
+
+                        <button id="modal-add-button" onclick="addToCartFromModal()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition">
+                            <i class="fa-solid fa-cart-plus"></i> Tambah ke Keranjang
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cart Modal -->
+        <div id="cart-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+            <div class="bg-white absolute right-0 top-0 h-full w-full md:w-96 shadow-lg p-6 flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold">Keranjang Anda</h3>
+                    <button onclick="toggleCart()" class="text-gray-500 hover:text-red-500"><i class="fa-solid fa-times text-2xl"></i></button>
+                </div>
+                
+                <div id="cart-items" class="flex-1 overflow-y-auto mb-4">
+                    <p class="text-gray-500 text-center mt-10">Keranjang kosong.</p>
+                </div>
+
+                <div class="border-t pt-4">
+                    <div class="flex justify-between text-xl font-bold mb-4">
+                        <span>Total:</span>
+                        <span id="cart-total">Rp 0</span>
+                    </div>
+                    <button onclick="checkout()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition">
+                        <i class="fa-brands fa-whatsapp"></i> Pesan via WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-gray-800 text-white py-8 text-center mt-12">
+            <p>&copy; 2024 BajuStore. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script>
+        // ===== AUTHENTICATION =====
+        const CUSTOMER_STORAGE_KEY = 'bajastore_customers';
+        const CURRENT_USER_KEY = 'bajastore_current_user';
+        const ORDER_HISTORY_KEY = 'bajastore_order_history';
+
+        let currentUser = null;
+        let customers = [];
+        let orderHistory = [];
+
+        function initApp() {
+            loadCustomers();
+            checkCurrentUser();
+            loadProductsFromLocalStorage();
+            loadOrderHistory();
+
+            if (currentUser) {
+                showMainApp();
+            } else {
+                showLoginPage();
+            }
+        }
+
+        function loadCustomers() {
+            const stored = localStorage.getItem(CUSTOMER_STORAGE_KEY);
+            customers = stored ? JSON.parse(stored) : [];
+        }
+
+        function saveCustomers() {
+            localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customers));
+        }
+
+        function checkCurrentUser() {
+            const stored = localStorage.getItem(CURRENT_USER_KEY);
+            currentUser = stored ? JSON.parse(stored) : null;
+        }
+
+        function saveCurrentUser(user) {
+            localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+            currentUser = user;
+        }
+
+        // handleCustomerLogin dan handleCustomerRegister sudah dipindah ke login.html
+
+        // Tidak digunakan lagi — login dikelola di login.html
+        function switchToRegister() { window.location.href = 'login.html'; }
+        function switchToLogin() { window.location.href = 'login.html'; }
+
+        function skipLogin() {
+            showMainApp();
+        }
+
+        function showLoginPage() {
+            // Redirect ke halaman login terpadu
+            window.location.href = 'login.html';
+        }
+
+        function showMainApp() {
+            document.getElementById('main-app').classList.remove('hidden');
+
+            if (currentUser) {
+                document.getElementById('user-info').classList.remove('hidden');
+                document.getElementById('user-name-display').textContent = currentUser.name;
+                document.getElementById('logout-btn').classList.remove('hidden');
+                document.getElementById('customer-dashboard').classList.remove('hidden');
+                document.getElementById('dashboard-user-name').textContent = currentUser.name;
+            }
+
+            renderProducts();
+        }
+
+        function handleLogout() {
+            if (confirm('Anda yakin ingin logout?')) {
+                currentUser = null;
+                localStorage.removeItem(CURRENT_USER_KEY);
+                cart = [];
+                updateCartUI();
+                window.location.href = 'login.html';
+            }
+        }
+
+        // ===== PRODUCTS & CART =====
+        const defaultProducts = [
+            { 
+                id: 1, 
+                name: "Kaos Polos Hitam", 
+                price: 35000, 
+                image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Kaos polos hitam berkualitas tinggi dengan bahan 100% katun.",
+                category: "Kaos Pria",
+                material: "100% Katun Premium",
+                sizes: { XS: 5, S: 8, M: 10, L: 7, XL: 4, XXL: 3 }
+            },
+            { 
+                id: 2, 
+                name: "Kemeja Putih Lengan Panjang", 
+                price: 85000, 
+                image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Kemeja putih formal dengan lengan panjang.",
+                category: "Kemeja Formal",
+                material: "60% Katun, 40% Poliester",
+                sizes: { XS: 0, S: 6, M: 9, L: 8, XL: 5, XXL: 2 }
+            },
+            { 
+                id: 3, 
+                name: "Hoodie Abu Abu", 
+                price: 120000, 
+                image: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Hoodie abu-abu hangat dengan desain minimalis modern.",
+                category: "Jaket & Hoodie",
+                material: "80% Katun, 20% Polyester",
+                sizes: { XS: 4, S: 7, M: 10, L: 8, XL: 5, XXL: 0 }
+            },
+            { 
+                id: 4, 
+                name: "Jaket Jeans Biru", 
+                price: 150000, 
+                image: "https://images.unsplash.com/photo-1578932750294-f5075e85f44a?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Jaket jeans biru klasik dengan kualitas denim premium.",
+                category: "Jaket & Hoodie",
+                material: "100% Denim Katun",
+                sizes: { XS: 0, S: 5, M: 8, L: 7, XL: 4, XXL: 2 }
+            },
+            { 
+                id: 5, 
+                name: "Kaos Polos Putih", 
+                price: 35000, 
+                image: "https://images.unsplash.com/photo-1581655353564-df123a1eb820?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Kaos polos putih sempurna untuk casual.",
+                category: "Kaos Pria",
+                material: "100% Katun Premium",
+                sizes: { XS: 6, S: 10, M: 12, L: 9, XL: 5, XXL: 4 }
+            },
+            { 
+                id: 6, 
+                name: "Kemeja Flanel Merah", 
+                price: 95000, 
+                image: "https://images.unsplash.com/photo-1589310243389-96a5483213a8?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Kemeja flanel merah dengan pola kotak-kotak klasik.",
+                category: "Kemeja Casual",
+                material: "100% Katun Flanel",
+                sizes: { XS: 0, S: 5, M: 8, L: 6, XL: 3, XXL: 1 }
+            },
+            { 
+                id: 7, 
+                name: "Jaket Parka Hijau Army", 
+                price: 180000, 
+                image: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Jaket parka bergaya militer dengan warna hijau army.",
+                category: "Jaket & Hoodie",
+                material: "Polyester tahan air + Katun lining",
+                sizes: { XS: 3, S: 6, M: 7, L: 5, XL: 2, XXL: 0 }
+            },
+            { 
+                id: 8, 
+                name: "Kaus Oblong Navy", 
+                price: 40000, 
+                image: "https://images.unsplash.com/photo-1612884535851-37f64f09584d?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80",
+                description: "Kaus oblong navy dengan jahitan rapi.",
+                category: "Kaos Pria",
+                material: "100% Katun Berkualitas",
+                sizes: { XS: 0, S: 8, M: 12, L: 10, XL: 6, XXL: 3 }
+            },
+        ];
+
+        let products = [];
+        let cart = [];
+        let selectedProduct = null;
+        let selectedSize = null;
+
+        const productList = document.getElementById('product-list');
+        
+        function renderProducts() {
+            productList.innerHTML = products.map(product => `
+                <div class="bg-white rounded-lg shadow-md overflow-hidden product-card">
+                    <img src="${product.image}" alt="${product.name}" class="w-full h-48 object-cover">
+                    <div class="p-4">
+                        <h3 class="text-lg font-semibold mb-1">${product.name}</h3>
+                        <p class="text-sm text-gray-500 mb-2">${product.category}</p>
+                        <p class="text-green-600 font-bold text-xl mb-3">${formatRupiah(product.price)}</p>
+                        <p class="text-gray-600 text-sm mb-3 line-clamp-2">${product.description}</p>
+                        <button onclick="openProductDetail(${product.id})" class="w-full mt-2 bg-gray-800 text-white py-2 rounded hover:bg-gray-700 transition">
+                            Lihat Detail & Pesan
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openProductDetail(productId) {
+            selectedProduct = products.find(p => p.id === productId);
+            selectedSize = null;
+
+            if (!selectedProduct) return;
+
+            document.getElementById('modal-product-name').textContent = selectedProduct.name;
+            document.getElementById('modal-product-image').src = selectedProduct.image;
+            document.getElementById('modal-product-price').textContent = formatRupiah(selectedProduct.price);
+            document.getElementById('modal-product-description').textContent = selectedProduct.description;
+            document.getElementById('modal-product-category').textContent = selectedProduct.category;
+            document.getElementById('modal-product-material').textContent = selectedProduct.material;
+            document.getElementById('modal-qty').value = 1;
+
+            renderSizeOptions();
+            document.getElementById('product-detail-modal').classList.remove('hidden');
+        }
+
+        function closeProductDetail() {
+            document.getElementById('product-detail-modal').classList.add('hidden');
+            selectedSize = null;
+        }
+
+        function renderSizeOptions() {
+            const sizeContainer = document.getElementById('size-options');
+            const sizes = selectedProduct.sizes;
+            
+            sizeContainer.innerHTML = Object.entries(sizes).map(([size, stock]) => `
+                <button onclick="selectSize('${size}')" class="size-button py-2 px-2 rounded border-2 text-sm font-semibold transition ${selectedSize === size ? 'border-green-600 bg-green-100 text-green-700' : 'border-gray-300 hover:border-gray-400'} ${stock === 0 ? 'opacity-50 cursor-not-allowed' : ''}" ${stock === 0 ? 'disabled' : ''}>
+                    <div>${size}</div>
+                    <div class="text-xs ${stock === 0 ? 'text-red-600' : 'text-gray-600'}">${stock > 0 ? stock + ' stok' : 'Habis'}</div>
+                </button>
+            `).join('');
+        }
+
+        function selectSize(size) {
+            if (selectedProduct.sizes[size] > 0) {
+                selectedSize = size;
+                renderSizeOptions();
+                updateStockInfo();
+            }
+        }
+
+        function updateStockInfo() {
+            const stockInfo = document.getElementById('stock-info');
+            const addButton = document.getElementById('modal-add-button');
+            
+            if (selectedSize) {
+                const stock = selectedProduct.sizes[selectedSize];
+                stockInfo.innerHTML = `<p class="text-gray-700"><strong>Ukuran ${selectedSize}:</strong> ${stock} tersedia</p>`;
+                addButton.disabled = false;
+                addButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                stockInfo.innerHTML = '<p class="text-gray-700">Silakan pilih ukuran</p>';
+                addButton.disabled = true;
+                addButton.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function increaseQtyModal() {
+            const qtyInput = document.getElementById('modal-qty');
+            const maxQty = selectedProduct.sizes[selectedSize];
+            if (parseInt(qtyInput.value) < maxQty) {
+                qtyInput.value = parseInt(qtyInput.value) + 1;
+            }
+        }
+
+        function decreaseQtyModal() {
+            const qtyInput = document.getElementById('modal-qty');
+            if (parseInt(qtyInput.value) > 1) {
+                qtyInput.value = parseInt(qtyInput.value) - 1;
+            }
+        }
+
+        function addToCartFromModal() {
+            if (!selectedSize) {
+                alert('Silakan pilih ukuran terlebih dahulu!');
+                return;
+            }
+
+            const qty = parseInt(document.getElementById('modal-qty').value);
+            const cartKey = `${selectedProduct.id}-${selectedSize}`;
+            const existingItem = cart.find(item => item.cartKey === cartKey);
+
+            if (existingItem) {
+                existingItem.qty += qty;
+            } else {
+                cart.push({
+                    cartKey: cartKey,
+                    id: selectedProduct.id,
+                    name: selectedProduct.name,
+                    size: selectedSize,
+                    price: selectedProduct.price,
+                    image: selectedProduct.image,
+                    qty: qty
+                });
+            }
+
+            updateCartUI();
+            alert(`${selectedProduct.name} (${selectedSize}) ditambahkan ke keranjang!`);
+            closeProductDetail();
+        }
+
+        function formatRupiah(number) {
+            return "Rp " + number.toLocaleString('id-ID');
+        }
+
+        function updateCartUI() {
+            const totalQty = cart.reduce((acc, item) => acc + item.qty, 0);
+            document.getElementById('cart-count').innerText = totalQty;
+
+            const cartItemsContainer = document.getElementById('cart-items');
+            const cartTotalEl = document.getElementById('cart-total');
+            const totalPrice = cart.reduce((acc, item) => acc + (item.price * item.qty), 0);
+
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = '<p class="text-gray-500 text-center mt-10">Keranjang kosong.</p>';
+            } else {
+                cartItemsContainer.innerHTML = cart.map((item, index) => `
+                    <div class="flex justify-between items-center border-b py-3 px-2">
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-sm">${item.name}</h4>
+                            <p class="text-xs text-gray-600">Ukuran: <span class="font-semibold">${item.size}</span></p>
+                            <p class="text-xs text-gray-500">${formatRupiah(item.price)} x ${item.qty}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="changeQty(${index}, -1)" class="bg-gray-200 w-6 h-6 rounded text-sm hover:bg-gray-300">-</button>
+                            <span class="w-6 text-center">${item.qty}</span>
+                            <button onclick="changeQty(${index}, 1)" class="bg-gray-200 w-6 h-6 rounded text-sm hover:bg-gray-300">+</button>
+                            <button onclick="removeFromCart(${index})" class="ml-2 text-red-600 hover:text-red-800 text-sm"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            cartTotalEl.innerText = formatRupiah(totalPrice);
+        }
+
+        function changeQty(index, change) {
+            cart[index].qty += change;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            updateCartUI();
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateCartUI();
+        }
+
+        function toggleCart() {
+            const modal = document.getElementById('cart-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        function checkout() {
+            if (cart.length === 0) {
+                alert("Keranjang Anda kosong!");
+                return;
+            }
+
+            let message = "*🛍️ PESANAN BARU - BajuStore*\n";
+            message += "====================================\n\n";
+            let totalPrice = 0;
+
+            if (currentUser) {
+                message += `*Nama Pelanggan:* ${currentUser.name}\n`;
+                message += `*No. Telepon:* ${currentUser.phone}\n`;
+                message += `*Alamat:* ${currentUser.address}\n\n`;
+            }
+
+            cart.forEach((item, index) => {
+                const subtotal = item.price * item.qty;
+                totalPrice += subtotal;
+                message += `${index + 1}. ${item.name}\n`;
+                message += `    Ukuran: ${item.size} | Qty: ${item.qty}\n`;
+                message += `    Rp ${item.price.toLocaleString('id-ID')} x ${item.qty} = ${formatRupiah(subtotal)}\n\n`;
+            });
+
+            message += "====================================\n";
+            message += `*💰 TOTAL: ${formatRupiah(totalPrice)}*\n\n`;
+            message += "Mohon konfirmasi pesanan dan metode pembayaran. Terima kasih! 🙏";
+            
+            cart.forEach(item => {
+                const product = products.find(p => p.id === item.id);
+                if (product && product.sizes[item.size] !== undefined) {
+                    product.sizes[item.size] -= item.qty;
+                    if (product.sizes[item.size] < 0) {
+                        product.sizes[item.size] = 0;
+                    }
+                }
+            });
+
+            saveProductsToLocalStorage();
+            saveOrderToHistory(totalPrice);
+            renderProducts();
+            
+            const encodedMessage = encodeURIComponent(message);
+            const waUrl = `https://wa.me/+6281284369567?text=${encodedMessage}`;
+            
+            window.open(waUrl, '_blank');
+            cart = [];
+            updateCartUI();
+        }
+
+        function saveProductsToLocalStorage() {
+            localStorage.setItem('bajastore_products', JSON.stringify(products));
+        }
+
+        function loadProductsFromLocalStorage() {
+            const stored = localStorage.getItem('bajastore_products');
+            if (stored) {
+                try {
+                    products = JSON.parse(stored);
+                } catch (e) {
+                    products = JSON.parse(JSON.stringify(defaultProducts));
+                }
+            } else {
+                products = JSON.parse(JSON.stringify(defaultProducts));
+            }
+        }
+
+        function loadOrderHistory() {
+            const stored = localStorage.getItem(ORDER_HISTORY_KEY);
+            orderHistory = stored ? JSON.parse(stored) : [];
+        }
+
+        function saveOrderToHistory(totalPrice) {
+            if (!currentUser) return;
+
+            const order = {
+                id: Date.now(),
+                userId: currentUser.id,
+                items: JSON.parse(JSON.stringify(cart)),
+                totalPrice: totalPrice,
+                orderDate: new Date().toLocaleString('id-ID'),
+                status: 'Pending'
+            };
+
+            orderHistory.push(order);
+            localStorage.setItem(ORDER_HISTORY_KEY, JSON.stringify(orderHistory));
+        }
+
+        function viewOrderHistory() {
+            if (!currentUser) {
+                alert('Silakan login terlebih dahulu!');
+                return;
+            }
+
+            const userOrders = orderHistory.filter(o => o.userId === currentUser.id);
+            
+            if (userOrders.length === 0) {
+                alert('Anda belum memiliki riwayat pesanan.');
+                return;
+            }
+
+            let historyText = `📋 RIWAYAT PESANAN - ${currentUser.name}\n\n`;
+            
+            userOrders.forEach((order, index) => {
+                historyText += `Pesanan #${index + 1}\n`;
+                historyText += `Tanggal: ${order.orderDate}\n`;
+                historyText += `Total: ${formatRupiah(order.totalPrice)}\n`;
+                historyText += `Status: ${order.status}\n`;
+                historyText += `Items: ${order.items.length} produk\n`;
+                historyText += '---\n';
+            });
+
+            alert(historyText);
+        }
+
+        window.addEventListener('load', initApp);
+    </script>
+</body>
+</html>
